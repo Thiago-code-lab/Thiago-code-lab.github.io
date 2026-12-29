@@ -68,7 +68,7 @@ test('progressive enhancement keeps content visible without JavaScript', () => {
 test('section order and preserved public destinations', () => {
     const sections = nodes.filter(node => node.tag.startsWith('<section')).map(node => node.attrs.id);
     assert.deepEqual(sections, ['inicio', 'opensource', 'cloudstudy', 'projetos', 'trajetoria', 'credenciais', 'curso', 'contato']);
-    const original = ['aws-certified-solutions-architect-associate-brasil', 'aws-certified-ai-practitioner-brasil', 'aws-certified-cloud-practitioner-brasil', 'aws-streaming-fraud-detection', 'data-engineering-netflix', 'referralCode=E28670B9116BA68E08A9', '1golySmWUI-0wjs3a5n0YqXnJ0bXzcupc', 'analyticsthiagocardoso', 'analyticsdev.thiago@gmail.com'];
+    const original = ['aws-certified-solutions-architect-associate-brasil', 'aws-certified-ai-practitioner-brasil', 'aws-certified-cloud-practitioner-brasil', 'aws-streaming-fraud-detection', 'data-engineering-netflix', 'referralCode=E28670B9116BA68E08A9', 'credly.com/users/thiago-cardoso-davi', 'analyticsthiagocardoso', 'analyticsdev.thiago@gmail.com'];
     for (const destination of original) assert.ok(html.includes(destination), destination);
 });
 
