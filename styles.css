@@ -101,6 +101,17 @@ main > section { padding-block: var(--gap); }
 .fatos dt { font-size: 1.2rem; font-weight: 800; font-stretch: 112%; }
 .fatos dd { margin: 4px 0 0; text-wrap: balance; }
 
+.resposta h3 { margin-top: 56px; }
+.curriculos { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px clamp(28px, 5vw, 64px); margin-top: 20px; }
+.curriculos li { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 260px; }
+.curriculos strong { width: 100%; font-size: 1.2rem; font-weight: 800; font-stretch: 112%; }
+.curriculos .btn { flex: 1; padding-inline: 12px; }
+.escolha { width: min(440px, 100vw - 32px); padding: 40px 28px 32px; border: 0; border-radius: 12px; background: var(--white); color: var(--ink); text-align: center; }
+.escolha::backdrop { background: rgb(21 20 26 / .72); }
+.escolha h2 { font-size: 1.9rem; }
+.escolha h2 + p { margin-top: 8px; font-size: 1.0625rem; }
+.escolha form { margin-top: 28px; }
+
 main > .experiencia { padding-bottom: 0; background: var(--white); }
 main > .quem { padding-bottom: 0; }
 .faixa { padding-block: var(--gap); }

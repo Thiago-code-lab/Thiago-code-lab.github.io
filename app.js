@@ -1,5 +1,5 @@
 import { CACHE_KEY, SNAPSHOT, fetchMetrics, parseCache, readStorage, totals, writeStorage } from './metrics.mjs';
-import { criarCena } from './pontos.mjs?v=20261229c';
+import { criarCena } from './pontos.mjs?v=20261229d';
 
 const storage = {
     getItem: key => window.localStorage.getItem(key),
@@ -77,6 +77,14 @@ function prepararPublicos() {
     mostrar(botoes[0]);
 }
 
+/* Currículo: escolha de área e idioma sem sair do lugar. Sem JavaScript, o link leva à lista na página. */
+function prepararCurriculo() {
+    const janela = document.getElementById('curriculo');
+    if (!janela.showModal) return;
+    document.querySelectorAll('.abre-curriculo').forEach(link => link.addEventListener('click', evento => { evento.preventDefault(); janela.showModal(); }));
+    janela.addEventListener('click', evento => { if (evento.target === janela) janela.close(); });
+}
+
 /* Faixas infinitas: rolam sozinhas, param com o ponteiro ou o foco e aceitam arrastar. */
 const botaoPausa = document.querySelector('.pausa');
 let pausado = false;
@@ -141,6 +149,7 @@ languageButton.addEventListener('click', () => {
 document.getElementById('year').textContent = new Date().getFullYear();
 prepararArtes();
 prepararPublicos();
+prepararCurriculo();
 prepararEsteiras();
 criarCena().then(pronta => { cena = pronta; }).catch(() => { /* Sem a cena, a foto e a trajetória continuam visíveis. */ });
 refreshMetrics();
