@@ -104,7 +104,7 @@ main > section { padding-block: var(--gap); }
 main > .experiencia { padding-bottom: 0; background: var(--white); }
 main > .quem { padding-bottom: 0; }
 .faixa { padding-block: var(--gap); }
-.experiencia > h2 + .faixa { margin-top: clamp(48px, 6vw, 80px); }
+.experiencia > p + .faixa { margin-top: clamp(48px, 6vw, 80px); }
 .faixa h3 { font-size: clamp(2.4rem, 6.4vw, 5.6rem); line-height: 1; letter-spacing: -.035em; }
 .role { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 14px; font-size: 1.125rem; font-weight: 700; }
 .when { color: var(--soft); font-weight: 400; }

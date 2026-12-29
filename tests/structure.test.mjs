@@ -74,10 +74,10 @@ test('section order and preserved public destinations', () => {
 
 test('SEO has absolute canonical and correctly typed social image', () => {
     assert.match(html, /rel="canonical" href="https:\/\/thiago-code-lab.github.io\/"/);
-    assert.match(html, /property="og:image" content="https:\/\/thiago-code-lab.github.io\/thiago-720.jpg"/);
+    assert.match(html, /property="og:image" content="https:\/\/thiago-code-lab.github.io\/compartilhar.jpg"/);
     const person = JSON.parse(html.match(/id="person-data">([\s\S]*?)<\/script>/)[1]);
     assert.equal(person.jobTitle, 'Cloud & Data Engineer');
-    const image = fs.readFileSync(path.join(root, 'thiago-720.jpg'));
+    const image = fs.readFileSync(path.join(root, 'compartilhar.jpg'));
     assert.equal(image.subarray(0, 2).toString('hex'), 'ffd8');
     assert.match(html, /property="og:image:type" content="image\/jpeg"/);
 });
