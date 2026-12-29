@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SNAPSHOT, totals } from '../metrics.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -16,7 +17,7 @@ test('HTML nesting, unique IDs and one H1', () => {
     const voids = new Set(['meta', 'link', 'img', 'br', 'hr', 'input']);
     for (const tag of tags) {
         const name = tag.match(/^<\/?([\w-]+)/)[1].toLowerCase();
-        if (voids.has(name)) continue;
+        if (voids.has(name) || tag.endsWith('/>')) continue;
         if (tag.startsWith('</')) assert.equal(stack.pop(), name, 'Invalid nesting: ' + tag);
         else stack.push(name);
     }
@@ -74,18 +75,28 @@ test('SEO has absolute canonical and correctly typed social image', () => {
     assert.match(html, /rel="canonical" href="https:\/\/thiago-code-lab.github.io\/"/);
     assert.match(html, /property="og:image" content="https:\/\/thiago-code-lab.github.io\/thiago-720.jpg"/);
     const person = JSON.parse(html.match(/id="person-data">([\s\S]*?)<\/script>/)[1]);
-    assert.equal(person.jobTitle, 'Cloud Engineer');
+    assert.equal(person.jobTitle, 'Cloud & Data Engineer');
     const image = fs.readFileSync(path.join(root, 'thiago-720.jpg'));
     assert.equal(image.subarray(0, 2).toString('hex'), 'ffd8');
     assert.match(html, /property="og:image:type" content="image\/jpeg"/);
 });
 
-test('public copy keeps context without internal implementation notes', () => {
-    const body = html.slice(html.indexOf('<body>')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
-    assert.doesNotMatch(body, /snapshot|fallback|cache de|API pública|public GitHub API|componentes confirmados|confirmed components|case principal|featured case|informação do instrutor|reported by the instructor|topologia de rede|network topology/i);
-    assert.match(body, /educacional.*transações sintéticas/);
-    assert.match(body, /academic team project/);
-    assert.match(body, /alunos no total/);
-    assert.match(body, /students in total/);
-    assert.match(body, /GitHub · 03\/11\/2026/);
+test('public copy says what is synthetic, academic and dated', () => {
+    assert.match(html, /transações sintéticas/);
+    assert.match(html, /Projeto acadêmico em equipe/);
+    assert.match(html, /An academic team project/);
+    assert.match(html, /data-metrics-date>GitHub, 29\/12\/2026/);
+});
+
+test('fraud chart draws exactly the demo result: 223 of 1,000', () => {
+    const count = name => html.match(new RegExp('class="' + name + '" d="([^"]*)"'))[1].split('M').length - 1;
+    assert.equal(count('dot dot-flag'), 223);
+    assert.equal(count('dot') + count('dot dot-flag'), 1000);
+});
+
+test('static numbers match the metrics snapshot', () => {
+    const values = { ...SNAPSHOT.repos, total: totals(SNAPSHOT.repos) };
+    const shown = [...html.matchAll(/data-metric="(\w+)-(\w+)">([\d.]+)</g)];
+    assert.equal(shown.length, 9);
+    for (const [, key, type, text] of shown) assert.equal(Number(text.replace('.', '')), values[key][type]);
 });

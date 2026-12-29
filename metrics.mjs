@@ -1,18 +1,18 @@
-export const CACHE_KEY = 'portfolio-github-v2';
+export const CACHE_KEY = 'portfolio-github-v3';
 export const CACHE_TTL = 24 * 60 * 60 * 1000;
 export const REPOSITORIES = Object.freeze({
     saa: 'aws-certified-solutions-architect-associate-brasil',
     clf: 'aws-certified-cloud-practitioner-brasil',
     aif: 'aws-certified-ai-practitioner-brasil',
-    fraud: 'aws-streaming-fraud-detection',
+    sap: 'aws-certified-solutions-architect-professional-brasil',
 });
 export const SNAPSHOT = Object.freeze({
-    date: '2026-11-03',
+    date: '2026-12-29',
     repos: Object.freeze({
-        saa: Object.freeze({ stars: 989, forks: 254 }),
-        clf: Object.freeze({ stars: 753, forks: 157 }),
-        aif: Object.freeze({ stars: 463, forks: 131 }),
-        fraud: Object.freeze({ stars: 49, forks: 13 }),
+        saa: Object.freeze({ stars: 1299, forks: 378 }),
+        clf: Object.freeze({ stars: 785, forks: 163 }),
+        aif: Object.freeze({ stars: 467, forks: 133 }),
+        sap: Object.freeze({ stars: 156, forks: 34 }),
     }),
 });
 
@@ -47,7 +47,7 @@ export function parseCache(raw, now = Date.now()) {
 }
 
 export function totals(repos) {
-    return ['saa', 'clf', 'aif'].reduce((sum, key) => ({
+    return ['saa', 'clf', 'aif', 'sap'].reduce((sum, key) => ({
         stars: sum.stars + repos[key].stars,
         forks: sum.forks + repos[key].forks,
     }), { stars: 0, forks: 0 });

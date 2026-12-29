@@ -5,8 +5,8 @@ import { CACHE_TTL, REPOSITORIES, SNAPSHOT, fetchMetrics, parseCache, readStorag
 const now = Date.parse('2026-11-03T18:00:00Z');
 const cached = age => JSON.stringify({ date: new Date(now - age).toISOString(), repos: SNAPSHOT.repos });
 
-test('open source total excludes Fraud Detection', () => {
-    assert.deepEqual(totals(SNAPSHOT.repos), { stars: 2205, forks: 542 });
+test('open source total sums the four guides', () => {
+    assert.deepEqual(totals(SNAPSHOT.repos), { stars: 2707, forks: 708 });
 });
 
 test('cache expires at 24 hours and rejects future timestamps', () => {
@@ -42,16 +42,16 @@ test('refresh validates all four repositories in one complete dataset', async ()
     }, () => now);
     assert.equal(calls.length, 4);
     assert.equal(result.date, new Date(now).toISOString());
-    assert.deepEqual(totals(result.repos), { stars: 30, forks: 6 });
+    assert.deepEqual(totals(result.repos), { stars: 40, forks: 8 });
     assert.ok(calls.every(call => call.options.credentials === 'omit'));
 });
 
 test('rate limiting rejects refresh instead of producing partial totals', async () => {
     await assert.rejects(fetchMetrics(async url => ({
-        ok: !url.endsWith(REPOSITORIES.fraud), status: 403,
+        ok: !url.endsWith(REPOSITORIES.sap), status: 403,
         json: async () => ({ full_name: url.split('/repos/')[1], stargazers_count: 1, forks_count: 1 }),
     })), /403/);
-    assert.deepEqual(totals(SNAPSHOT.repos), { stars: 2205, forks: 542 });
+    assert.deepEqual(totals(SNAPSHOT.repos), { stars: 2707, forks: 708 });
 });
 
 test('wrong repository identity and malformed API counts are rejected', async () => {
