@@ -1,0 +1,132 @@
+/* Cena da abertura: a foto vira pontos, um por estrela, e eles se empilham nos quatro guias.
+   As posições do retrato vêm de arte/portfolio.py, no repositório Thiago-code-lab. */
+
+const GUIAS = ['saa', 'clf', 'aif', 'sap'];
+const FOTO_LARGURA = 627;
+const trecho = (p, de, ate) => { const t = Math.min(1, Math.max(0, (p - de) / (ate - de))); return t * t * (3 - 2 * t); };
+
+/* Preenche cada pilha de baixo para cima, com o mesmo espaço entre pontos em todas. */
+export function empilhar(caixas, quantidades) {
+    const largura = Math.min(...caixas.map(c => c.width)), altura = Math.min(...caixas.map(c => c.height));
+    const maior = Math.max(...quantidades), chao = Math.min(...caixas.map(c => c.bottom));
+    let passo = Math.min(14, Math.sqrt(largura * altura / maior));
+    while (passo > 1 && Math.ceil(maior / Math.floor(largura / passo)) * passo > altura) passo -= 0.05;
+    const colunas = Math.floor(largura / passo);
+    const destinos = [];
+    caixas.forEach((c, g) => {
+        const x0 = c.left + (c.width - (colunas - 1) * passo) / 2;
+        for (let i = 0; i < quantidades[g]; i++) destinos.push([x0 + (i % colunas) * passo, chao - passo / 2 - Math.floor(i / colunas) * passo]);
+    });
+    return { destinos, raio: passo * 0.38 };
+}
+
+export async function criarCena(repos) {
+    const raiz = document.documentElement;
+    const cena = document.querySelector('.cena'), palco = document.querySelector('.palco'), tela = document.querySelector('.pontos');
+    const foto = document.querySelector('.portrait'), hero = document.querySelector('.hero'), guias = document.querySelector('.open-source');
+    const nav = document.querySelector('.site-header'), ctx = tela.getContext('2d');
+    const resposta = await fetch('assets/retrato.bin');
+    if (!resposta.ok) return null;
+    const base = new Uint16Array(await resposta.arrayBuffer());
+    const modelos = base.length / 3;
+    const parado = matchMedia('(prefers-reduced-motion: reduce)');
+    let quantidades, pontos = [], raioPilha = 3, largura = 0, altura = 0, viva = false, pedido = 0;
+    const rato = { x: -1e4, y: -1e4, forca: 0 };
+
+    function preparar() {
+        const total = quantidades.reduce((a, b) => a + b, 0);
+        // sorteio fixo: qual ponto do rosto vai para qual lugar das pilhas
+        let s = 9; const acaso = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        const ordem = Array.from({ length: total }, (_, i) => i);
+        for (let i = total - 1; i > 0; i--) { const j = Math.floor(acaso() * (i + 1)); [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; }
+        pontos = ordem.map((destino, i) => ({ m: (i % modelos) * 3, destino, atraso: acaso(), curva: acaso() - 0.5, dx: 0, dy: 0 }));
+    }
+
+    function medir() {
+        viva = !parado.matches && innerHeight >= 560;
+        raiz.classList.add('com-pontos');
+        raiz.classList.toggle('viva', viva);
+        tela.hidden = false;
+        for (const e of [foto, hero, guias, nav]) e.style.cssText = '';
+        const p = palco.getBoundingClientRect();
+        largura = p.width; altura = p.height;
+        const dpr = Math.min(2, devicePixelRatio || 1);
+        tela.width = largura * dpr; tela.height = altura * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const relativo = e => { const r = e.getBoundingClientRect(); return { left: r.left - p.left, bottom: r.bottom - p.top, top: r.top - p.top, width: r.width, height: r.height }; };
+        if (viva) {
+            // em tela baixa, a foto encolhe para não encostar nos botões
+            const livre = altura - relativo(hero.querySelector('.actions')).bottom;
+            if (foto.getBoundingClientRect().height > livre) foto.style.height = livre + 'px';
+        }
+        const f = relativo(foto), escala = f.width / FOTO_LARGURA;
+        const { destinos, raio } = empilhar(GUIAS.map(g => relativo(document.querySelector(`[data-guia="${g}"]`))), quantidades);
+        raioPilha = raio;
+        for (const o of pontos) {
+            o.ax = f.left + base[o.m] / 64 * escala; o.ay = f.top + base[o.m + 1] / 64 * escala; o.ar = base[o.m + 2] / 64 * escala;
+            [o.bx, o.by] = destinos[o.destino];
+        }
+        agendar();
+    }
+
+    function desenhar() {
+        pedido = 0;
+        const c = cena.getBoundingClientRect();
+        if (c.bottom < 0) return;
+        const p = viva ? Math.min(1, Math.max(0, -c.top / (c.height - altura))) : 1;
+        if (viva) {
+            const some = 1 - trecho(p, 0.2, 0.38), surge = trecho(p, 0.66, 0.84);
+            foto.style.opacity = 1 - trecho(p, 0.05, 0.2);
+            hero.style.opacity = some; hero.style.visibility = some ? 'visible' : 'hidden';
+            nav.style.opacity = some; nav.style.visibility = hero.style.visibility;
+            guias.style.opacity = surge; guias.style.visibility = surge ? 'visible' : 'hidden';
+        }
+        ctx.clearRect(0, 0, largura, altura);
+        const nasce = viva ? trecho(p, 0.02, 0.17) : 1;
+        let mexendo = false;
+        ctx.fillStyle = '#15141a';
+        ctx.beginPath();
+        if (nasce > 0) for (const o of pontos) {
+            const t = trecho(p, 0.26 + o.atraso * 0.2, 0.62 + o.atraso * 0.2);
+            const arco = Math.sin(t * Math.PI);
+            const x = o.ax + (o.bx - o.ax) * t + arco * o.curva * 260, y = o.ay + (o.by - o.ay) * t - arco * (60 + o.atraso * 120);
+            // o ponteiro empurra os pontos, e eles voltam ao lugar
+            const ex = x - rato.x, ey = y - rato.y, d = Math.hypot(ex, ey) || 1, alcance = 90;
+            const empurra = d < alcance ? (1 - d / alcance) * 46 : 0;
+            o.dx += (ex / d * empurra - o.dx) * 0.16; o.dy += (ey / d * empurra - o.dy) * 0.16;
+            if (Math.abs(ex / d * empurra - o.dx) + Math.abs(ey / d * empurra - o.dy) > 0.15) mexendo = true;
+            const r = (o.ar + (raioPilha - o.ar) * t) * nasce;
+            ctx.moveTo(x + o.dx + r, y + o.dy);
+            ctx.arc(x + o.dx, y + o.dy, r, 0, 6.2832);
+        }
+        ctx.fill();
+        if (mexendo) agendar();
+    }
+    const agendar = () => { if (!pedido) pedido = requestAnimationFrame(desenhar); };
+
+    function atualizar(novos) {
+        const lista = GUIAS.map(g => novos[g].stars);
+        if (String(lista) === String(quantidades)) return;
+        quantidades = lista; preparar(); medir();
+    }
+
+    atualizar(repos);
+    document.fonts?.ready.then(medir);
+    addEventListener('scroll', agendar, { passive: true });
+    let larguraAntes = innerWidth, alturaAntes = innerHeight;
+    addEventListener('resize', () => {
+        // no celular, a barra do navegador muda só a altura ao rolar: não vale refazer
+        if (innerWidth === larguraAntes && Math.abs(innerHeight - alturaAntes) < 140) return;
+        larguraAntes = innerWidth; alturaAntes = innerHeight; medir();
+    });
+    parado.addEventListener('change', medir);
+    if (matchMedia('(hover: hover)').matches && !parado.matches) {
+        palco.addEventListener('pointermove', e => { const r = palco.getBoundingClientRect(); rato.x = e.clientX - r.left; rato.y = e.clientY - r.top; agendar(); });
+        palco.addEventListener('pointerleave', () => { rato.x = rato.y = -1e4; agendar(); });
+    }
+    const irAosGuias = () => scrollTo({ top: viva ? cena.offsetTop + cena.offsetHeight - innerHeight : guias.getBoundingClientRect().top + scrollY });
+    document.querySelectorAll('a[href="#opensource"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', '#opensource'); irAosGuias(); }));
+    if (location.hash === '#opensource') irAosGuias();
+    else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    return { atualizar, medir };
+}

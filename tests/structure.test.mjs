@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SNAPSHOT, totals } from '../metrics.mjs';
+import { empilhar } from '../pontos.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -14,7 +15,7 @@ const nodes = tags.filter(tag => !tag.startsWith('</')).map(tag => ({ tag, attrs
 
 test('HTML nesting, unique IDs and one H1', () => {
     const stack = [];
-    const voids = new Set(['meta', 'link', 'img', 'br', 'hr', 'input']);
+    const voids = new Set(['meta', 'link', 'img', 'br', 'hr', 'input', 'source']);
     for (const tag of tags) {
         const name = tag.match(/^<\/?([\w-]+)/)[1].toLowerCase();
         if (voids.has(name) || tag.endsWith('/>')) continue;
@@ -66,7 +67,7 @@ test('progressive enhancement keeps content visible without JavaScript', () => {
 
 test('section order and preserved public destinations', () => {
     const sections = nodes.filter(node => node.tag.startsWith('<section')).map(node => node.attrs.id);
-    assert.deepEqual(sections, ['inicio', 'cloudstudy', 'projetos', 'opensource', 'trajetoria', 'credenciais', 'contato']);
+    assert.deepEqual(sections, ['inicio', 'opensource', 'cloudstudy', 'projetos', 'trajetoria', 'credenciais', 'curso', 'contato']);
     const original = ['aws-certified-solutions-architect-associate-brasil', 'aws-certified-ai-practitioner-brasil', 'aws-certified-cloud-practitioner-brasil', 'aws-streaming-fraud-detection', 'data-engineering-netflix', 'referralCode=E28670B9116BA68E08A9', '1golySmWUI-0wjs3a5n0YqXnJ0bXzcupc', 'analyticsthiagocardoso', 'analyticsdev.thiago@gmail.com'];
     for (const destination of original) assert.ok(html.includes(destination), destination);
 });
@@ -88,10 +89,24 @@ test('public copy says what is synthetic, academic and dated', () => {
     assert.match(html, /data-metrics-date>GitHub, 29\/12\/2026/);
 });
 
-test('fraud chart draws exactly the demo result: 223 of 1,000', () => {
-    const count = name => html.match(new RegExp('class="' + name + '" d="([^"]*)"'))[1].split('M').length - 1;
-    assert.equal(count('dot dot-flag'), 223);
-    assert.equal(count('dot') + count('dot dot-flag'), 1000);
+test('project art exists for both screens and both languages', () => {
+    const arts = [...html.matchAll(/data-arte="(\w+)"( data-traduz)?/g)];
+    assert.equal(arts.length, 6);
+    for (const [, name, translated] of arts) {
+        for (const suffix of ['', '-celular', ...(translated ? ['-en', '-en-celular'] : [])]) {
+            assert.ok(fs.existsSync(path.join(root, 'assets/artes', name + suffix + '.svg')), name + suffix);
+        }
+    }
+});
+
+test('opening scene has one dot per star, stacked by guide without overlap', () => {
+    const boxes = [0, 1, 2, 3].map(i => ({ left: i * 90, width: 80, height: 420, bottom: 700 }));
+    const stars = ['saa', 'clf', 'aif', 'sap'].map(key => SNAPSHOT.repos[key].stars);
+    const { destinos, raio } = empilhar(boxes, stars);
+    assert.equal(destinos.length, totals(SNAPSHOT.repos).stars);
+    assert.equal(new Set(destinos.map(String)).size, destinos.length);
+    assert.ok(raio > 1 && destinos.every(([, y]) => y >= 280 && y <= 700));
+    assert.equal(fs.statSync(path.join(root, 'assets/retrato.bin')).size, 2707 * 6);
 });
 
 test('static numbers match the metrics snapshot', () => {
