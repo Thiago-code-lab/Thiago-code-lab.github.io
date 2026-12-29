@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SNAPSHOT, totals } from '../metrics.mjs';
-import { empilhar } from '../pontos.mjs';
+import { dias, empilhar } from '../pontos.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -67,7 +67,7 @@ test('progressive enhancement keeps content visible without JavaScript', () => {
 
 test('section order and preserved public destinations', () => {
     const sections = nodes.filter(node => node.tag.startsWith('<section')).map(node => node.attrs.id);
-    assert.deepEqual(sections, ['inicio', 'opensource', 'cloudstudy', 'projetos', 'trajetoria', 'credenciais', 'curso', 'contato']);
+    assert.deepEqual(sections, ['inicio', 'trajetoria', 'quem', 'experiencia', 'certificacoes', 'curso', 'projetos', 'contato']);
     const original = ['aws-certified-solutions-architect-associate-brasil', 'aws-certified-ai-practitioner-brasil', 'aws-certified-cloud-practitioner-brasil', 'aws-streaming-fraud-detection', 'data-engineering-netflix', 'referralCode=E28670B9116BA68E08A9', 'credly.com/users/thiago-cardoso-davi', 'analyticsthiagocardoso', 'analyticsdev.thiago@gmail.com'];
     for (const destination of original) assert.ok(html.includes(destination), destination);
 });
@@ -91,7 +91,7 @@ test('public copy says what is synthetic, academic and dated', () => {
 
 test('project art exists for both screens and both languages', () => {
     const arts = [...html.matchAll(/data-arte="(\w+)"( data-traduz)?/g)];
-    assert.equal(arts.length, 6);
+    assert.equal(arts.length, 8);
     for (const [, name, translated] of arts) {
         for (const suffix of ['', '-celular', ...(translated ? ['-en', '-en-celular'] : [])]) {
             assert.ok(fs.existsSync(path.join(root, 'assets/artes', name + suffix + '.svg')), name + suffix);
@@ -99,19 +99,24 @@ test('project art exists for both screens and both languages', () => {
     }
 });
 
-test('opening scene has one dot per star, stacked by guide without overlap', () => {
-    const boxes = [0, 1, 2, 3].map(i => ({ left: i * 90, width: 80, height: 420, bottom: 700 }));
-    const stars = ['saa', 'clf', 'aif', 'sap'].map(key => SNAPSHOT.repos[key].stars);
-    const { destinos, raio } = empilhar(boxes, stars);
-    assert.equal(destinos.length, totals(SNAPSHOT.repos).stars);
+test('opening scene has one dot per day, stacked by stage without overlap', () => {
+    const stages = nodes.filter(node => node.attrs['data-inicio']).map(({ attrs }) => dias(attrs['data-inicio'], attrs['data-fim'], new Date(2026, 11, 29)));
+    assert.deepEqual(stages, [580, 942, 184, 150, 212]);
+    const boxes = stages.map((_, i) => ({ left: i * 72, width: 62, height: 420, bottom: 700 }));
+    const { destinos, raio } = empilhar(boxes, stages);
+    assert.equal(destinos.length, 2068);
     assert.equal(new Set(destinos.map(String)).size, destinos.length);
     assert.ok(raio > 1 && destinos.every(([, y]) => y >= 280 && y <= 700));
-    assert.equal(fs.statSync(path.join(root, 'assets/retrato.bin')).size, 2707 * 6);
+    assert.equal(fs.statSync(path.join(root, 'assets/retrato.bin')).size, 2068 * 6);
+});
+
+test('no link leads to the public folder that held personal documents', () => {
+    assert.doesNotMatch(html, /drive\.google\.com/);
 });
 
 test('static numbers match the metrics snapshot', () => {
     const values = { ...SNAPSHOT.repos, total: totals(SNAPSHOT.repos) };
     const shown = [...html.matchAll(/data-metric="(\w+)-(\w+)">([\d.]+)</g)];
-    assert.equal(shown.length, 9);
+    assert.equal(shown.length, 5);
     for (const [, key, type, text] of shown) assert.equal(Number(text.replace('.', '')), values[key][type]);
 });
