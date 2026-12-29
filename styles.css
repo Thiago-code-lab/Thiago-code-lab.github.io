@@ -1,3 +1,4 @@
+/* Ao mudar este arquivo, troque o ?v= em index.html: o navegador guarda a versão antiga por alguns minutos. */
 @font-face { font-family: Archivo; src: url(assets/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 /* Amarelo e preto vêm da foto: o fundo do retrato e a jaqueta. */

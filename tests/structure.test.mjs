@@ -33,7 +33,7 @@ test('all local links, assets, and anchor destinations exist', () => {
     for (const { attrs } of nodes) {
         for (const url of [attrs.href, attrs.src].filter(Boolean)) {
             if (url.startsWith('#')) assert.ok(ids.has(url.slice(1)), url);
-            else if (!/^(https?:|mailto:)/.test(url)) assert.ok(fs.existsSync(path.join(root, decodeURIComponent(url))), url);
+            else if (!/^(https?:|mailto:)/.test(url)) assert.ok(fs.existsSync(path.join(root, decodeURIComponent(url.split('?')[0]))), url);
         }
     }
 });
