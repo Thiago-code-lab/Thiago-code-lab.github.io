@@ -66,11 +66,14 @@ main:focus { outline: none; }
 .com-pontos .pilha { min-height: 380px; }
 
 .viva .site-header { margin-bottom: -80px; }
-.viva .cena { height: 330vh; height: 330svh; }
-.viva .palco { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
+/* --barra: o que a barra do navegador do celular esconde ao encolher. O palco ocupa a tela toda, com ou sem ela. */
+.viva { --barra: 0px; }
+@supports (height: 1lvh) { .viva { --barra: calc(100lvh - 100svh); } }
+.viva .cena { height: 330vh; }
+.viva .palco { position: sticky; top: 0; height: 100vh; min-height: 520px; overflow: hidden; }
 .viva .hero, .viva .caminho { position: absolute; inset: 0; padding-block: 88px 0; }
 .viva .hero { padding-top: clamp(84px, 11svh, 120px); }
-.viva .caminho { padding-bottom: 20px; }
+.viva .caminho { padding-bottom: calc(20px + var(--barra)); }
 .viva .etapas { flex: 1; min-height: 0; margin-top: 18px; }
 .viva .pilha { min-height: 0; }
 .hero > :not(img) { position: relative; z-index: 1; }
@@ -143,7 +146,8 @@ main > .quem { padding-bottom: 0; }
 .esteira { display: flex; margin-top: 52px; overflow-x: auto; scrollbar-width: none; }
 .esteira::-webkit-scrollbar { display: none; }
 .esteira:focus-visible { outline-offset: -4px; }
-.esteira ul { display: flex; flex: none; }
+.trilho, .esteira ul { display: flex; flex: none; }
+.trilho { width: max-content; }
 .esteira li { flex: none; width: clamp(190px, 19vw, 270px); padding-inline: 14px; }
 .esteira a { display: block; padding-block: 8px; text-decoration: none; }
 .esteira a:focus-visible { outline-offset: -3px; }
@@ -206,16 +210,22 @@ footer { padding-bottom: 32px; color: var(--jacket); font-size: .95rem; }
     .hero h1 { font-size: 17.4vw; }
     .viva .hero h1 { font-size: min(17.4vw, 11.5svh); }
     .lead { margin-top: 16px; font-size: 1.05rem; }
-    .viva .portrait { height: min(46svh, 88vw); }
-    .etapas { gap: 0 8px; margin-inline: -8px; }
-    .etapas li { font-size: .75rem; }
-    .etapas strong { font-size: .78rem; font-stretch: 100%; letter-spacing: -.02em; }
+    .viva .cena { height: 250vh; }
+    .viva .portrait { height: min(46svh + var(--barra), 100vw); }
+    .viva .caminho { padding-top: 64px; }
+    .etapas { grid-template-rows: 1fr auto auto; gap: 0 6px; margin-inline: -10px; }
+    .etapas li { display: grid; grid-row: span 3; grid-template-rows: subgrid; font-size: .8125rem; }
+    .etapas strong { font-size: .875rem; font-stretch: 88%; letter-spacing: -.02em; line-height: 1.15; }
+    .quando { margin-top: 4px; font-stretch: 88%; }
     .papel { display: none; }
     .hero .actions { gap: 8px; margin-top: 18px; }
     .hero .btn { min-height: 46px; padding: 8px 12px; font-size: .95rem; }
     .publicos { display: flex; flex-direction: column; }
     .publicos[hidden] { display: none; }
-    .projeto { width: 100%; }
+    /* cursos e projetos passam para o lado, com o próximo aparecendo na borda */
+    .courses, .projetos { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 16px; width: 100vw; max-width: none; margin-left: calc(50% - 50vw); padding-inline: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+    .courses::-webkit-scrollbar, .projetos::-webkit-scrollbar { display: none; }
+    .courses > li, .projeto { flex: none; width: 82vw; scroll-snap-align: start; }
     .redes li { width: calc((100% - 12px) / 2); }
 }
 @media (max-width: 420px) { .infra, .fatos { gap: 28px 16px; } .infra strong { font-size: 1.1rem; } }

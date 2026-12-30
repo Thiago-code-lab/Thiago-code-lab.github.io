@@ -1,5 +1,5 @@
 import { CACHE_KEY, SNAPSHOT, fetchMetrics, parseCache, readStorage, totals, writeStorage } from './metrics.mjs';
-import { criarCena } from './pontos.mjs?v=20261229d';
+import { criarCena } from './pontos.mjs?v=20261230a';
 
 const storage = {
     getItem: key => window.localStorage.getItem(key),
@@ -85,7 +85,8 @@ function prepararCurriculo() {
     janela.addEventListener('click', evento => { if (evento.target === janela) janela.close(); });
 }
 
-/* Faixas infinitas: rolam sozinhas, param com o ponteiro ou o foco e aceitam arrastar. */
+/* Faixas infinitas: andam por animação do navegador, que não engasga enquanto a página rola.
+   Ao tocar, focar ou passar o mouse, o avanço vira rolagem comum, para a pessoa arrastar à vontade. */
 const botaoPausa = document.querySelector('.pausa');
 let pausado = false;
 function rotularPausa() {
@@ -94,40 +95,50 @@ function rotularPausa() {
 function prepararEsteiras() {
     const parado = matchMedia('(prefers-reduced-motion: reduce)');
     const faixas = [...document.querySelectorAll('.esteira')].map((faixa, i) => {
-        const lista = faixa.querySelector('ul'), copia = lista.cloneNode(true);
-        copia.setAttribute('aria-hidden', 'true');
-        copia.querySelectorAll('a').forEach(link => { link.tabIndex = -1; });
-        faixa.append(copia);
-        const estado = { faixa, lista, sentido: i % 2 ? -1 : 1, x: i % 2 ? lista.offsetWidth : 0, preso: false, visivel: false, volta: 0 };
-        faixa.scrollLeft = estado.x;
-        const prender = () => { clearTimeout(estado.volta); estado.preso = true; };
-        const soltar = espera => { clearTimeout(estado.volta); estado.volta = setTimeout(() => { estado.preso = faixa.matches(':hover, :focus-within') && matchMedia('(hover: hover)').matches; }, espera); };
-        faixa.addEventListener('pointerenter', prender);
-        faixa.addEventListener('pointerleave', () => soltar(0));
-        faixa.addEventListener('focusin', prender);
-        faixa.addEventListener('focusout', () => soltar(0));
-        faixa.addEventListener('touchstart', prender, { passive: true });
-        faixa.addEventListener('touchend', () => soltar(1500), { passive: true });
-        new IntersectionObserver(([entrada]) => { estado.visivel = entrada.isIntersecting; if (estado.visivel) girar(); }).observe(faixa);
-        return estado;
-    });
-    let pedido = 0, antes = 0;
-    function passo(agora) {
-        const tempo = Math.min(50, agora - antes); antes = agora; pedido = 0;
-        for (const e of faixas) {
-            if (!e.visivel) continue;
-            const volta = e.lista.offsetWidth;
-            if (Math.abs(e.faixa.scrollLeft - e.x) > 2) e.x = e.faixa.scrollLeft; // a pessoa arrastou
-            if (!e.preso && !pausado && !parado.matches) e.x += e.sentido * tempo * 0.045;
-            if (e.x >= volta) e.x -= volta; else if (e.x <= 0) e.x += volta;
-            if (Math.abs(e.faixa.scrollLeft - e.x) > 0.4) e.faixa.scrollLeft = e.x;
+        const lista = faixa.querySelector('ul'), trilho = document.createElement('div');
+        trilho.className = 'trilho';
+        faixa.append(trilho);
+        trilho.append(lista);
+        for (let n = 0; n < 2; n++) {
+            const copia = lista.cloneNode(true);
+            copia.setAttribute('aria-hidden', 'true');
+            copia.querySelectorAll('a').forEach(link => { link.tabIndex = -1; });
+            trilho.append(copia);
         }
-        if (faixas.some(e => e.visivel)) pedido = requestAnimationFrame(passo);
-    }
-    function girar() { if (!pedido) { antes = performance.now(); pedido = requestAnimationFrame(passo); } }
-    botaoPausa.hidden = parado.matches;
-    parado.addEventListener('change', () => { botaoPausa.hidden = parado.matches; });
-    botaoPausa.addEventListener('click', () => { pausado = !pausado; rotularPausa(); });
+        const contrario = i % 2 === 1;
+        let animacao = null, espera = 0, dedo = false;
+        const parar = () => {
+            clearTimeout(espera);
+            if (!animacao) return;
+            const x = -new DOMMatrix(getComputedStyle(trilho).transform).m41;
+            animacao.cancel(); animacao = null;
+            faixa.scrollLeft += x;
+        };
+        const andar = () => {
+            if (animacao || pausado || parado.matches || dedo || faixa.matches(':focus-visible, :has(:focus-visible)') || (matchMedia('(hover: hover)').matches && faixa.matches(':hover'))) return;
+            const volta = lista.offsetWidth, de = faixa.scrollLeft % volta;
+            const quadros = [{ transform: 'translateX(0)' }, { transform: 'translateX(-33.3333%)' }];
+            animacao = trilho.animate(contrario ? quadros.reverse() : quadros, { duration: volta / 0.045, iterations: Infinity });
+            animacao.currentTime = (contrario ? volta - de : de) / 0.045;
+            faixa.scrollLeft = 0;
+        };
+        const voltar = tempo => { clearTimeout(espera); espera = setTimeout(andar, tempo); };
+        const rato = acao => evento => { if (evento.pointerType === 'mouse') acao(); };
+        faixa.addEventListener('pointerenter', rato(parar));
+        faixa.addEventListener('pointerleave', rato(() => voltar(0)));
+        faixa.addEventListener('focusin', parar);
+        faixa.addEventListener('focusout', () => voltar(0));
+        faixa.addEventListener('touchstart', () => { dedo = true; parar(); }, { passive: true });
+        for (const fim of ['touchend', 'touchcancel']) faixa.addEventListener(fim, () => { dedo = false; voltar(1500); }, { passive: true });
+        // o embalo do dedo continua depois de soltar: só volta a andar quando a rolagem para
+        faixa.addEventListener('scroll', () => { if (!animacao) voltar(1500); }, { passive: true });
+        andar();
+        return { parar, andar };
+    });
+    const conferir = () => { botaoPausa.hidden = parado.matches; faixas.forEach(f => { f.parar(); f.andar(); }); };
+    conferir();
+    parado.addEventListener('change', conferir);
+    botaoPausa.addEventListener('click', () => { pausado = !pausado; rotularPausa(); faixas.forEach(f => pausado ? f.parar() : f.andar()); });
 }
 
 async function refreshMetrics() {

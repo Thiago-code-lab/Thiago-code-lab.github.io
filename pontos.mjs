@@ -38,7 +38,7 @@ export async function criarCena() {
     const base = new Uint16Array(await resposta.arrayBuffer());
     const modelos = base.length / 3;
     const parado = matchMedia('(prefers-reduced-motion: reduce)');
-    let pontos = [], raioPilha = 3, largura = 0, altura = 0, viva = false, pedido = 0;
+    let pontos = [], raioPilha = 3, largura = 0, altura = 0, viva = false, pedido = 0, atual = -1, antes = 0;
     const rato = { x: -1e4, y: -1e4, forca: 0 };
 
     function preparar() {
@@ -52,7 +52,7 @@ export async function criarCena() {
     }
 
     function medir() {
-        viva = !parado.matches && innerHeight >= 560;
+        viva = !parado.matches && innerHeight >= 520;
         raiz.classList.add('com-pontos');
         raiz.classList.toggle('viva', viva);
         tela.hidden = false;
@@ -75,16 +75,21 @@ export async function criarCena() {
             o.ax = f.left + base[o.m] / 64 * escala; o.ay = f.top + base[o.m + 1] / 64 * escala; o.ar = base[o.m + 2] / 64 * escala;
             [o.bx, o.by] = destinos[o.destino];
         }
+        atual = -1;
         agendar();
     }
 
-    function desenhar() {
+    function desenhar(agora) {
         pedido = 0;
         const c = cena.getBoundingClientRect();
-        if (c.bottom < 0) return;
-        const p = viva ? Math.min(1, Math.max(0, -c.top / (c.height - altura))) : 1;
+        const alvo = viva ? Math.min(1, Math.max(0, -c.top / (c.height - altura))) : 1;
+        if (c.bottom < 0) { atual = alvo; return; }
+        // a cena corre atrás da rolagem em vez de pular com ela: no celular, um deslize atravessa tudo de uma vez
+        const passou = Math.min(50, agora - antes); antes = agora;
+        atual = atual < 0 || Math.abs(alvo - atual) < 0.0008 ? alvo : atual + (alvo - atual) * (1 - Math.exp(-passou / 110));
+        const p = atual, estreita = largura < 640;
         if (viva) {
-            const some = 1 - trecho(p, 0.2, 0.38), surge = trecho(p, 0.66, 0.84);
+            const some = 1 - trecho(p, 0.2, 0.38), surge = estreita ? trecho(p, 0.42, 0.62) : trecho(p, 0.66, 0.84);
             foto.style.opacity = 1 - trecho(p, 0.05, 0.2);
             hero.style.opacity = some; hero.style.visibility = some ? 'visible' : 'hidden';
             nav.style.opacity = some; nav.style.visibility = hero.style.visibility;
@@ -92,13 +97,14 @@ export async function criarCena() {
         }
         ctx.clearRect(0, 0, largura, altura);
         const nasce = viva ? trecho(p, 0.02, 0.17) : 1;
-        let mexendo = false;
+        let mexendo = atual !== alvo;
+        const lado = estreita ? 90 : 260, sobe = estreita ? 0.4 : 1;
         // os dias de estudo clareiam no caminho; um traçado por tom sai mais leve que um por ponto
         const tons = Array.from({ length: 9 }, () => new Path2D());
         if (nasce > 0) for (const o of pontos) {
             const t = trecho(p, 0.26 + o.atraso * 0.2, 0.62 + o.atraso * 0.2);
             const arco = Math.sin(t * Math.PI);
-            const x = o.ax + (o.bx - o.ax) * t + arco * o.curva * 260, y = o.ay + (o.by - o.ay) * t - arco * (60 + o.atraso * 120);
+            const x = o.ax + (o.bx - o.ax) * t + arco * o.curva * lado, y = o.ay + (o.by - o.ay) * t - arco * (60 + o.atraso * 120) * sobe;
             // o ponteiro empurra os pontos, e eles voltam ao lugar
             const ex = x - rato.x, ey = y - rato.y, d = Math.hypot(ex, ey) || 1, alcance = 90;
             const empurra = d < alcance ? (1 - d / alcance) * 46 : 0;
@@ -128,7 +134,7 @@ export async function criarCena() {
         palco.addEventListener('pointermove', e => { const r = palco.getBoundingClientRect(); rato.x = e.clientX - r.left; rato.y = e.clientY - r.top; agendar(); });
         palco.addEventListener('pointerleave', () => { rato.x = rato.y = -1e4; agendar(); });
     }
-    const irAoCaminho = () => scrollTo({ top: viva ? cena.offsetTop + cena.offsetHeight - innerHeight : caminho.getBoundingClientRect().top + scrollY });
+    const irAoCaminho = () => scrollTo({ top: viva ? cena.offsetTop + cena.offsetHeight - palco.offsetHeight : caminho.getBoundingClientRect().top + scrollY });
     document.querySelectorAll('a[href="#trajetoria"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); history.pushState(null, '', '#trajetoria'); irAoCaminho(); }));
     if (location.hash === '#trajetoria') irAoCaminho();
     else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
