@@ -33,15 +33,22 @@ export async function criarCena() {
     const quantidades = pilhas.map(e => dias(e.dataset.inicio, e.dataset.fim));
     const estudo = pilhas.map(e => e.dataset.tipo === 'estudo');
     const nav = document.querySelector('.site-header'), ctx = tela.getContext('2d');
-    const resposta = await fetch('assets/retrato.bin');
-    if (!resposta.ok) return null;
-    const base = new Uint16Array(await resposta.arrayBuffer());
-    const modelos = base.length / 3;
+    // no celular não há cena presa à rolagem: a abertura é uma capa e os dias viram barras de pontos
+    const celular = matchMedia('(max-width: 640px)');
+    let base = null;
     const parado = matchMedia('(prefers-reduced-motion: reduce)');
     let pontos = [], raioPilha = 3, largura = 0, altura = 0, viva = false, pedido = 0, atual = -1, antes = 0;
     const rato = { x: -1e4, y: -1e4, forca: 0 };
 
-    function preparar() {
+    async function carregar() {
+        const resposta = await fetch('assets/retrato.bin');
+        if (!resposta.ok) return;
+        base = new Uint16Array(await resposta.arrayBuffer());
+        preparar(base.length / 3);
+        medir();
+    }
+
+    function preparar(modelos) {
         const total = quantidades.reduce((a, b) => a + b, 0);
         const etapa = quantidades.flatMap((n, i) => Array(n).fill(i));
         // sorteio fixo: qual ponto do rosto vai para qual lugar das pilhas
@@ -51,7 +58,22 @@ export async function criarCena() {
         pontos = ordem.map((destino, i) => ({ m: (i % modelos) * 3, destino, branco: estudo[etapa[destino]], atraso: acaso(), curva: acaso() - 0.5, dx: 0, dy: 0 }));
     }
 
+    function medirCelular() {
+        viva = false;
+        raiz.classList.remove('com-pontos', 'viva');
+        tela.hidden = true;
+        for (const e of [foto, hero, caminho, nav]) e.style.cssText = '';
+        pilhas.forEach((pilha, i) => {
+            const colunas = Math.floor(pilha.clientWidth / 7);
+            pilha.style.setProperty('--colunas', colunas);
+            pilha.style.setProperty('--linhas', Math.floor(quantidades[i] / colunas));
+            pilha.style.setProperty('--resto', quantidades[i] % colunas);
+        });
+    }
+
     function medir() {
+        if (celular.matches) return medirCelular();
+        if (!base) return;
         viva = !parado.matches && innerHeight >= 520;
         raiz.classList.add('com-pontos');
         raiz.classList.toggle('viva', viva);
@@ -81,15 +103,16 @@ export async function criarCena() {
 
     function desenhar(agora) {
         pedido = 0;
+        if (celular.matches || !base) return;
         const c = cena.getBoundingClientRect();
         const alvo = viva ? Math.min(1, Math.max(0, -c.top / (c.height - altura))) : 1;
         if (c.bottom < 0) { atual = alvo; return; }
         // a cena corre atrás da rolagem em vez de pular com ela: no celular, um deslize atravessa tudo de uma vez
         const passou = Math.min(50, agora - antes); antes = agora;
         atual = atual < 0 || Math.abs(alvo - atual) < 0.0008 ? alvo : atual + (alvo - atual) * (1 - Math.exp(-passou / 110));
-        const p = atual, estreita = largura < 640;
+        const p = atual;
         if (viva) {
-            const some = 1 - trecho(p, 0.2, 0.38), surge = estreita ? trecho(p, 0.42, 0.62) : trecho(p, 0.66, 0.84);
+            const some = 1 - trecho(p, 0.2, 0.38), surge = trecho(p, 0.66, 0.84);
             foto.style.opacity = 1 - trecho(p, 0.05, 0.2);
             hero.style.opacity = some; hero.style.visibility = some ? 'visible' : 'hidden';
             nav.style.opacity = some; nav.style.visibility = hero.style.visibility;
@@ -98,13 +121,12 @@ export async function criarCena() {
         ctx.clearRect(0, 0, largura, altura);
         const nasce = viva ? trecho(p, 0.02, 0.17) : 1;
         let mexendo = atual !== alvo;
-        const lado = estreita ? 90 : 260, sobe = estreita ? 0.4 : 1;
         // os dias de estudo clareiam no caminho; um traçado por tom sai mais leve que um por ponto
         const tons = Array.from({ length: 9 }, () => new Path2D());
         if (nasce > 0) for (const o of pontos) {
             const t = trecho(p, 0.26 + o.atraso * 0.2, 0.62 + o.atraso * 0.2);
             const arco = Math.sin(t * Math.PI);
-            const x = o.ax + (o.bx - o.ax) * t + arco * o.curva * lado, y = o.ay + (o.by - o.ay) * t - arco * (60 + o.atraso * 120) * sobe;
+            const x = o.ax + (o.bx - o.ax) * t + arco * o.curva * 260, y = o.ay + (o.by - o.ay) * t - arco * (60 + o.atraso * 120);
             // o ponteiro empurra os pontos, e eles voltam ao lugar
             const ex = x - rato.x, ey = y - rato.y, d = Math.hypot(ex, ey) || 1, alcance = 90;
             const empurra = d < alcance ? (1 - d / alcance) * 46 : 0;
@@ -120,7 +142,15 @@ export async function criarCena() {
     }
     const agendar = () => { if (!pedido) pedido = requestAnimationFrame(desenhar); };
 
-    preparar(); medir();
+    if ('IntersectionObserver' in window && !parado.matches) {
+        const surgir = new IntersectionObserver(vistas => vistas.forEach(({ isIntersecting, target }) => {
+            if (isIntersecting) { target.querySelector('.pilha').classList.add('cheia'); surgir.unobserve(target); }
+        }), { threshold: 0.2 });
+        pilhas.forEach(pilha => { pilha.classList.add('vazia'); surgir.observe(pilha.parentElement); });
+    }
+    const comecar = () => celular.matches || base ? medir() : carregar();
+    await comecar();
+    celular.addEventListener('change', comecar);
     document.fonts?.ready.then(medir);
     addEventListener('scroll', agendar, { passive: true });
     let larguraAntes = innerWidth, alturaAntes = innerHeight;

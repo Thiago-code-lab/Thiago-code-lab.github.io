@@ -1,5 +1,5 @@
 import { CACHE_KEY, SNAPSHOT, fetchMetrics, parseCache, readStorage, totals, writeStorage } from './metrics.mjs';
-import { criarCena } from './pontos.mjs?v=20261230a';
+import { criarCena } from './pontos.mjs?v=20270101a';
 
 const storage = {
     getItem: key => window.localStorage.getItem(key),

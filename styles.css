@@ -76,7 +76,8 @@ main:focus { outline: none; }
 .viva .caminho { padding-bottom: calc(20px + var(--barra)); }
 .viva .etapas { flex: 1; min-height: 0; margin-top: 18px; }
 .viva .pilha { min-height: 0; }
-.hero > :not(img) { position: relative; z-index: 1; }
+picture { display: contents; }
+.hero > :not(picture) { position: relative; z-index: 1; }
 @media (min-width: 800px) { .hero h1.hero-nome { font-size: min(9.6vw, 9.2rem, 18svh); white-space: nowrap; } }
 .viva .portrait { position: absolute; bottom: 0; left: 50%; width: auto; max-width: none; height: min(48svh, 72vw); margin: 0; transform: translateX(-50%); }
 .viva .caminho h2 { font-size: min(clamp(1.9rem, 4.4vw, 3.8rem), 8svh); }
@@ -207,19 +208,31 @@ footer { padding-bottom: 32px; color: var(--jacket); font-size: .95rem; }
     .site-header ul { gap: 0 12px; }
     .lang-toggle { position: static; padding: 0 10px; }
     .site-header a, .lang-toggle { font-size: .875rem; }
-    .hero h1 { font-size: 17.4vw; }
-    .viva .hero h1 { font-size: min(17.4vw, 11.5svh); }
-    .lead { margin-top: 16px; font-size: 1.05rem; }
-    .viva .cena { height: 250vh; }
-    .viva .portrait { height: min(46svh + var(--barra), 100vw); }
-    .viva .caminho { padding-top: 64px; }
-    .etapas { grid-template-rows: 1fr auto auto; gap: 0 6px; margin-inline: -10px; }
-    .etapas li { display: grid; grid-row: span 3; grid-template-rows: subgrid; font-size: .8125rem; }
-    .etapas strong { font-size: .875rem; font-stretch: 88%; letter-spacing: -.02em; line-height: 1.15; }
-    .quando { margin-top: 4px; font-stretch: 88%; }
-    .papel { display: none; }
-    .hero .actions { gap: 8px; margin-top: 18px; }
-    .hero .btn { min-height: 46px; padding: 8px 12px; font-size: .95rem; }
+    /* Capa: o nome atrás, a foto na frente e a apresentação na base preta. Nada depende da rolagem. */
+    .site-header { min-height: 64px; }
+    .hero { width: 100%; min-height: calc(100vh - 64px); min-height: calc(100svh - 64px); }
+    .hero h1 span { display: block; }
+    .hero h1 { line-height: .86; }
+    .hero h1 span:first-child { font-size: 22.6vw; }
+    .hero h1 span:last-child { font-size: 18.4vw; }
+    .hero .portrait { position: relative; z-index: 1; order: 1; width: 100vw; height: clamp(200px, 100svh - 236px - 30vw, 72.2vw); margin-top: -8vw; object-fit: cover; object-position: top; }
+    .hero .lead, .hero .actions { z-index: 2; order: 2; width: 100%; margin: 0; padding-inline: 20px; background: var(--jacket); color: var(--white); }
+    .hero .lead { max-width: none; padding-top: 22px; font-size: 1.05rem; }
+    .hero .actions { flex: 1; align-content: flex-start; gap: 8px; padding-block: 18px 28px; }
+    .hero .btn { flex: 1; min-height: 48px; padding: 8px 10px; border-color: var(--yellow); background: var(--yellow); color: var(--jacket); font-size: 1rem; white-space: nowrap; }
+    .hero .btn-line { border-color: #77747f; background: transparent; color: var(--white); }
+    /* Trajetória: uma etapa por linha; cada ponto continua sendo um dia */
+    .etapas { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-top: 40px; }
+    .etapas strong { order: -3; font-size: 1.6rem; }
+    .papel { order: -2; min-height: 0; margin-top: 2px; font-weight: 600; }
+    .quando { order: -1; }
+    .pilha { flex: none; margin: 14px 0 0; --ponto: radial-gradient(circle at center, var(--tom) 2.6px, transparent 3.1px); --tom: var(--jacket); }
+    .pilha[data-tipo="estudo"] { --tom: #fff; }
+    .pilha::before, .pilha::after { content: ""; display: block; margin-inline: auto; width: calc(var(--colunas, 0) * 7px); background: var(--ponto) 0 0 / 7px 7px; }
+    .pilha::before { height: calc(var(--linhas, 0) * 7px); }
+    .pilha::after { height: 7px; background-size: 7px 7px; clip-path: inset(0 calc((var(--colunas, 0) - var(--resto, 0)) * 7px) 0 0); }
+    .vazia { clip-path: inset(0 100% 0 0); }
+    .vazia.cheia { clip-path: inset(0); transition: clip-path .9s cubic-bezier(.2, .7, .2, 1); }
     .publicos { display: flex; flex-direction: column; }
     .publicos[hidden] { display: none; }
     /* cursos e projetos passam para o lado, com o próximo aparecendo na borda */
@@ -228,5 +241,14 @@ footer { padding-bottom: 32px; color: var(--jacket); font-size: .95rem; }
     .courses > li, .projeto { flex: none; width: 82vw; scroll-snap-align: start; }
     .redes li { width: calc((100% - 12px) / 2); }
 }
+@media (max-width: 380px) { .site-header ul { flex-wrap: nowrap; gap: 0 9px; } .site-header a, .lang-toggle { font-size: .8125rem; } .lang-toggle { padding: 0 8px; } }
 @media (max-width: 420px) { .infra, .fatos { gap: 28px 16px; } .infra strong { font-size: 1.1rem; } }
+/* Ao abrir no celular, uma vez só: o nome sobe e a foto entra na frente */
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+    .hero h1 span { animation: nome .7s cubic-bezier(.2, .8, .2, 1) both; }
+    .hero h1 span:last-child { animation-delay: .08s; }
+    .hero .portrait { animation: retrato .8s .12s cubic-bezier(.2, .8, .2, 1) both; }
+}
+@keyframes nome { from { transform: translateY(60%); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(-20% 0); } }
+@keyframes retrato { from { transform: translateY(22%); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
